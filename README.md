@@ -1,5 +1,7 @@
 # Tata Steel KIM — CAP Reconciliation Dashboard
 
+**Live Demo (GitHub Pages):** [https://ayushsahoo19.github.io/AI-Reconciliation-Dashboard/](https://ayushsahoo19.github.io/AI-Reconciliation-Dashboard/)
+
 An interactive, modern executive web dashboard and Power BI template suite designed for **Tata Steel KIM Equipment Maintenance (OMQ — Raw Material)** to reconcile **CAP Value (Allocated Budget)** vs. **CAP & Non-Cap Consumption** across heavy mining fleet units (HD785-7 Dumpers: `N10706`, `N10710`, `N10711`, `N10712`).
 
 ## Key Features
