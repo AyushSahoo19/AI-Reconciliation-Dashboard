@@ -1,0 +1,8 @@
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+~$*
+__pycache__/
+*.pyc
+.vscode/

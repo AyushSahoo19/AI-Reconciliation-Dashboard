@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CAP Reconciliation Dashboard | Tata Steel KIM</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- ==================== STICKY EXECUTIVE HEADER ==================== -->
+  <header class="app-header">
+    <div class="topbar">
+      <div class="brand-wrap">
+        <div class="brand-mark"><i class="fa-solid fa-layer-group"></i></div>
+        <div class="brand-name">
+          TATA STEEL | KIM
+          <span class="brand-tag">CAP Reconciliation</span>
+        </div>
+      </div>
+
+      <div class="topbar-search">
+        <input type="text" id="globalSearchInput" placeholder="Search Material, UMC No, Description, Slab..." />
+        <i class="fa-solid fa-magnifying-glass"></i>
+      </div>
+
+      <div class="topbar-controls">
+        <button class="nav-btn primary-pill" id="btnCurrencyFormat" title="Toggle between Millions (M) and Indian Crore/Lakh format">
+          <i class="fa-solid fa-indian-rupee-sign"></i>
+          <span id="currencyFormatLabel">Millions (M)</span>
+        </button>
+        <button class="nav-btn" id="btnExportCsv" title="Download Filtered CSV Report">
+          <i class="fa-solid fa-download"></i> Export CSV
+        </button>
+        <button class="nav-btn" onclick="window.print()" title="Print / Save PDF">
+          <i class="fa-solid fa-print"></i> Print
+        </button>
+        <button class="nav-btn icon-only" id="btnThemeToggle" title="Toggle Dark / Light Mode">
+          <i class="fa-solid fa-moon" id="themeIcon"></i>
+        </button>
+        <div class="user-chip">
+          <div class="user-avatar">OM</div>
+          <span class="user-label">OMQ • KIM</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Clean 5-Tab Workspace Navigation (Zero Horizontal Scroll) -->
+    <nav class="subnav">
+      <div class="tab-group" id="workspaceNav">
+        <button class="tab-btn active" data-view="overview">
+          <i class="fa-solid fa-chart-pie"></i> Overview
+        </button>
+        <button class="tab-btn" data-view="analytics">
+          <i class="fa-solid fa-chart-column"></i> Slab &amp; Year Analysis
+        </button>
+        <button class="tab-btn" data-view="decomposition">
+          <i class="fa-solid fa-diagram-project"></i> Decomposition Trees
+        </button>
+        <button class="tab-btn" data-view="fleet">
+          <i class="fa-solid fa-boxes-stacked"></i> VMI &amp; Slab 5 Fleet
+        </button>
+        <button class="tab-btn" data-view="forecast">
+          <i class="fa-solid fa-wand-magic-sparkles"></i> CAP Forecast
+        </button>
+        <button class="tab-btn" data-view="all" title="Show all sections on one continuous page">
+          <i class="fa-solid fa-layer-group"></i> Full Report
+        </button>
+      </div>
+
+      <div class="subnav-right">
+        <div class="live-status-chip">
+          <span class="status-dot"></span>
+          <span id="activeFilterSummary">N10706 (HD785-7) • All Years</span>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main class="workspace">
+
+    <!-- ==================== CLEAN UNIFIED FILTER BAR ==================== -->
+    <section class="filter-shell" aria-label="Global Slicers">
+      <div class="filter-primary-row">
+        <div class="filter-inputs-group">
+          <div class="filter-field">
+            <label for="slicerMC">Fleet Unit (M/C Sl. No.)</label>
+            <select id="slicerMC">
+              <option value="N10706">N10706 — HD785-7 (Primary)</option>
+              <option value="ALL_DUMPERS">All 4 Dumpers (N10706–N10712)</option>
+              <option value="N10710">N10710 — HD785-7</option>
+              <option value="N10711">N10711 — HD785-7</option>
+              <option value="N10712">N10712 — HD785-7</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="slicerYear">Operating Year</label>
+            <select id="slicerYear">
+              <option value="ALL">All Years (YEAR 1–10)</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="slicerSlab">HMR Slab</label>
+            <select id="slicerSlab">
+              <option value="ALL">All Slabs (SLAB 1–7)</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="slicerCategory">Spend Category</label>
+            <select id="slicerCategory">
+              <option value="ALL">All (Cap + Non-Cap)</option>
+              <option value="Cap Consumption">Cap Consumption Only</option>
+              <option value="NON-Cap Consumption">NON-Cap (Accidental/Impr.)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="filter-actions-group">
+          <button class="btn btn-secondary" id="btnToggleOrgFilters" type="button">
+            <i class="fa-solid fa-sliders"></i> Org Filters
+          </button>
+          <button class="btn btn-soft" id="btnResetFilters" type="button" title="Reset all slicers to default N10706 view">
+            <i class="fa-solid fa-rotate-left"></i> Reset
+          </button>
+        </div>
+      </div>
+
+      <!-- Collapsible Organizational Hierarchy Filters -->
+      <div class="filter-secondary-row" id="orgFiltersDrawer">
+        <div class="filter-field">
+          <label for="slicerDivision">Division</label>
+          <select id="slicerDivision">
+            <option value="ALL">All (Raw Material)</option>
+          </select>
+        </div>
+        <div class="filter-field">
+          <label for="slicerDepartment">Department</label>
+          <select id="slicerDepartment">
+            <option value="ALL">All (OMQ)</option>
+          </select>
+        </div>
+        <div class="filter-field">
+          <label for="slicerSection">Section</label>
+          <select id="slicerSection">
+            <option value="ALL">All Sections</option>
+          </select>
+        </div>
+        <div class="filter-field">
+          <label for="slicerEquipment">Equipment Type</label>
+          <select id="slicerEquipment">
+            <option value="ALL">All Equipments</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         VIEW 1: EXECUTIVE OVERVIEW (POWER BI SECTION 1 — CLEAN BSINX LAYOUT)
+         ======================================================================== -->
+    <div class="view-panel active" id="view-overview" data-view-panel="overview">
+      <div class="section-heading">
+        <div>
+          <div class="section-eyebrow"><i class="fa-solid fa-gauge-high"></i> Section 1 • Executive Summary</div>
+          <h1 class="section-title">CAP Reconciliation Overview</h1>
+          <p class="section-desc">Centralized comparison of allocated CAP Value, actual CAP Consumption, Non-Cap spend, and SMR progression.</p>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <span class="badge badge-blue" id="recordCountBadge">110 Monthly SMR Rows • 844 PO Lines</span>
+          <button class="btn btn-secondary btn-sm" onclick="window.__switchView('analytics')">
+            Slab Breakdown <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 0 (Hero Banner): Electric Blue Summary Banner with Sparkline Bars -->
+      <div class="blue-banner">
+        <div class="banner-pane">
+          <div class="banner-top">
+            <span>CAP Value Overview (Budget)</span>
+            <span class="banner-tag">Run Hrs × Cost/Hr × Parity</span>
+          </div>
+          <div class="banner-content">
+            <div class="banner-stat">
+              <div class="banner-trophy"><i class="fa-solid fa-trophy"></i></div>
+              <div>
+                <div class="banner-val" id="bannerCapVal">₹56.17M</div>
+                <div class="banner-sub" id="bannerCapDelta">33,370 Run Hrs • Σ Parity 182.33</div>
+              </div>
+            </div>
+            <div class="spark-bars" id="sparkBarsCapValue"></div>
+          </div>
+        </div>
+
+        <div class="banner-pane">
+          <div class="banner-top">
+            <span>CAP Consumption Overview (Actual)</span>
+            <span class="banner-tag">Slab-wise Spend Profile</span>
+          </div>
+          <div class="banner-content">
+            <div class="banner-stat">
+              <div class="banner-trophy"><i class="fa-solid fa-chart-simple"></i></div>
+              <div>
+                <div class="banner-val" id="bannerCapCons">₹69.68M</div>
+                <div class="banner-sub" id="bannerConsDelta">Total ₹79.78M • Variance -₹13.51M</div>
+              </div>
+            </div>
+            <div class="spark-bars" id="sparkBarsCapCons"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 1: 4 Primary KPI Cards -->
+      <div class="grid-4">
+        <div class="kpi-card">
+          <div class="kpi-body">
+            <div class="kpi-num" id="kpiCapValue">₹56.17M</div>
+            <div class="kpi-name">Total CAP Value (Allocated)</div>
+            <div class="kpi-meta-pill pill-green" id="kpiCapValueSub">Parity Σ 182.33</div>
+          </div>
+          <div class="kpi-circle circle-green"><i class="fa-solid fa-truck-moving"></i></div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-body">
+            <div class="kpi-num" id="kpiCapConsumption">₹69.68M</div>
+            <div class="kpi-name">Total CAP Consumption</div>
+            <div class="kpi-meta-pill pill-amber" id="kpiCapConsSub">87.34% of Total Spend</div>
+          </div>
+          <div class="kpi-circle circle-amber"><i class="fa-solid fa-bolt"></i></div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-body">
+            <div class="kpi-num" id="kpiTotalConsumption">₹79.78M</div>
+            <div class="kpi-name">Total Spend (Cap + Non-Cap)</div>
+            <div class="kpi-meta-pill pill-coral" id="kpiNonCapSub">Non-Cap: ₹10.10M (12.66%)</div>
+          </div>
+          <div class="kpi-circle circle-coral"><i class="fa-solid fa-cart-shopping"></i></div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-body">
+            <div class="kpi-num" id="kpiRunHours">33,370 Hrs</div>
+            <div class="kpi-name">Cumulative Run Hours</div>
+            <div class="kpi-meta-pill pill-blue" id="kpiEndSmrSub">Max SMR: 33,950 • Σ 1.78M</div>
+          </div>
+          <div class="kpi-circle circle-blue"><i class="fa-solid fa-gauge"></i></div>
+        </div>
+      </div>
+
+      <!-- Row 2: 3-Column Bento Grid -->
+      <div class="grid-3-bento">
+        <!-- Left: Clean Single-Ring Category Donut -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Spend by Category</div>
+              <div class="card-subtitle">Cap vs. Non-Cap (Accidental &amp; Impr.)</div>
+            </div>
+          </div>
+          <div class="donut-stage">
+            <canvas id="chartCategoryDonut"></canvas>
+            <div class="donut-center-text">
+              <div class="donut-center-val" id="donutCenterTotal">₹79.78M</div>
+              <div class="donut-center-lbl">Total Spend</div>
+            </div>
+          </div>
+          <div class="clean-legend" id="categoryLegendBox"></div>
+        </div>
+
+        <!-- Middle: 3 Stacked Highlight Cards -->
+        <div class="mini-stack">
+          <div class="mini-card">
+            <div>
+              <div class="mini-value" id="miniFirstYearSlab">YEAR 1 • SLAB 1</div>
+              <div class="mini-label">Active Span Start</div>
+              <div class="mini-sub" id="miniSpanText">10 Operating Years • 7 HMR Slabs</div>
+            </div>
+            <div class="mini-icon-box box-blue"><i class="fa-solid fa-calendar-check"></i></div>
+          </div>
+
+          <div class="mini-card coral-card">
+            <div>
+              <div class="mini-value" id="miniNetVariance">-₹13.51M</div>
+              <div class="mini-label">Net CAP Variance</div>
+              <div class="mini-sub" id="miniVariancePct">124.06% Fund Utilization</div>
+            </div>
+            <svg width="78" height="40" viewBox="0 0 88 44" fill="none" aria-hidden="true">
+              <path d="M2 34 C12 34, 16 12, 24 16 C32 20, 36 38, 44 22 C52 6, 58 34, 66 26 C74 18, 80 38, 86 14" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+            </svg>
+          </div>
+
+          <div class="mini-card">
+            <div>
+              <div class="mini-value" id="miniPoCount">844 PO Lines</div>
+              <div class="mini-label">Material Invoices &amp; VMI</div>
+              <div class="mini-sub" id="miniVmiDeficit">173 Stock Deficit Lines (VMI &lt; 0)</div>
+            </div>
+            <div class="mini-icon-box box-green"><i class="fa-solid fa-boxes-packing"></i></div>
+            <div class="mini-bottom-bar" id="miniProgressBar" style="width:74%;"></div>
+          </div>
+        </div>
+
+        <!-- Right: Smooth Multi-Series Reconciliation Trend -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">CAP Value vs. CAP Consumption Trend</div>
+              <div class="card-subtitle">Compare allocated budget against actual spare consumption across periods</div>
+            </div>
+            <div class="segmented" id="trendModePills">
+              <button class="seg-btn active" data-mode="year">Year-wise</button>
+              <button class="seg-btn" data-mode="slab">Slab-wise</button>
+              <button class="seg-btn" data-mode="cumulative">Cumulative</button>
+            </div>
+          </div>
+          <div class="chart-box">
+            <canvas id="chartReconciliationSpline"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 3: Slab-wise CAP Value vs. CAP Consumption Bar & Trend Comparison -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Slab-wise CAP Value vs. CAP Consumption — Bar Comparison &amp; Trend</div>
+            <div class="card-subtitle">Side-by-side comparison of SMR Slab CAP Value (Allocated Budget) vs. Actual CAP Consumption with trend overlay (SLAB 1 – SLAB 7)</div>
+          </div>
+          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <span class="badge badge-blue" id="slabCompHighlight">Peak Overrun: SLAB 4</span>
+            <div class="segmented" id="slabCompModePills">
+              <button class="seg-btn active" data-compmode="combo">Bar + Trend</button>
+              <button class="seg-btn" data-compmode="bars">Bars Only</button>
+              <button class="seg-btn" data-compmode="variance">Net Variance</button>
+            </div>
+          </div>
+        </div>
+        <div class="chart-box-tall">
+          <canvas id="chartSlabCapComparison"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================================
+         VIEW 2: SLAB & YEAR ANALYSIS (POWER BI SECTIONS 2 & 3)
+         ======================================================================== -->
+    <div class="view-panel" id="view-analytics" data-view-panel="analytics">
+      <div class="section-heading">
+        <div>
+          <div class="section-eyebrow"><i class="fa-solid fa-chart-column"></i> Sections 2 &amp; 3 • Deep Analytics</div>
+          <h2 class="section-title">Slab-wise &amp; Year-wise Reconciliation</h2>
+          <p class="section-desc">Visualize slab consumption patterns, monthly SMR curves, year-wise CAP value calculations, and clickable UMC drill-downs.</p>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-secondary btn-sm" onclick="window.__switchView('overview')">
+            <i class="fa-solid fa-arrow-left"></i> Overview
+          </button>
+          <button class="btn btn-primary btn-sm" onclick="window.__switchView('decomposition')">
+            Decomposition Trees <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Slab-wise CAP &amp; Non-Cap Consumption</div>
+              <div class="card-subtitle">Click any bar to filter the UMC / Material list below</div>
+            </div>
+            <div class="segmented" id="slabChartPills">
+              <button class="seg-btn active" data-type="vs_cap">vs CAP Value</button>
+              <button class="seg-btn" data-type="grouped">Cap vs Non-Cap</button>
+              <button class="seg-btn" data-type="stacked">Stacked</button>
+            </div>
+          </div>
+          <div class="chart-box">
+            <canvas id="chartSlabColumns"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Monthly Fleet SMR &amp; CAP Value Curve</div>
+              <div class="card-subtitle">110 monthly operating logs across equipment lifecycle</div>
+            </div>
+            <div class="segmented" id="areaChartPills">
+              <button class="seg-btn active" data-metric="cap_value">CAP Value</button>
+              <button class="seg-btn" data-metric="end_smr">End SMR</button>
+              <button class="seg-btn" data-metric="run_hrs">Run Hrs</button>
+            </div>
+          </div>
+          <div class="chart-box">
+            <canvas id="chartSmrArea"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-divider">
+        <span class="section-divider-label">Section 2 • Year-wise CAP Value Calculation &amp; Slab Share</span>
+        <span class="section-divider-line"></span>
+      </div>
+
+      <!-- Full-Width Clean Year-wise Table -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Year-wise CAP Value Calculation &amp; Reconciliation Matrix</div>
+            <div class="card-subtitle">Switch between reconciled yearly totals and granular Cost/Hr slab rate splits</div>
+          </div>
+          <div class="segmented" id="yearTableModePills">
+            <button class="seg-btn active" data-view="summary">Reconciled by Year</button>
+            <button class="seg-btn" data-view="detailed">Cost/Hr Rate Splits</button>
+          </div>
+        </div>
+        <div class="table-box" style="max-height:360px; overflow-y:auto;">
+          <table class="clean-table">
+            <thead>
+              <tr>
+                <th>Year</th>
+                <th class="num">Run Hours</th>
+                <th class="num">Parity Factor</th>
+                <th>Cost / Hr (₹)</th>
+                <th class="num">CAP Value (₹)</th>
+                <th class="num">CAP Consumption (₹)</th>
+                <th class="num">Net Variance</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyYearwiseCap"></tbody>
+            <tfoot id="tfootYearwiseCap"></tfoot>
+          </table>
+        </div>
+      </div>
+
+      <div class="section-divider">
+        <span class="section-divider-label">Section 3 • HMR Interval Matrix, Slab Share &amp; Clickable UMC Explorer</span>
+        <span class="section-divider-line"></span>
+      </div>
+
+      <!-- Section 3: HMR Interval Table + Slab Visuals -->
+      <div class="grid-2-weighted">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Slab-wise HMR Interval Matrix</div>
+              <div class="card-subtitle">Select any slab row to inspect its top UMC / Material spares</div>
+            </div>
+            <span class="badge badge-blue" id="selectedSlabIndicator">All Slabs (0 – 30,000 HMR)</span>
+          </div>
+          <div class="table-box">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th>Slab</th>
+                  <th>HMR Interval</th>
+                  <th class="num">Cap Spend (₹)</th>
+                  <th class="num">Non-Cap (₹)</th>
+                  <th class="num">Share</th>
+                  <th class="num">POs</th>
+                  <th>Inspect</th>
+                </tr>
+              </thead>
+              <tbody id="tbodySlabHmr"></tbody>
+              <tfoot id="tfootSlabHmr"></tfoot>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Slab Distribution (Cap vs. Non-Cap)</div>
+              <div class="card-subtitle">Ranked horizontal breakdown &amp; proportional share</div>
+            </div>
+            <div class="segmented" id="slabSubVizPills">
+              <button class="seg-btn active" data-subviz="bar">Stacked Bar</button>
+              <button class="seg-btn" data-subviz="donut">Donut Share</button>
+            </div>
+          </div>
+          <div class="chart-box" id="wrapSlabBar">
+            <canvas id="chartSlabHorizontalBar"></canvas>
+          </div>
+          <div class="chart-box" id="wrapSlabDonut" style="display:none;">
+            <canvas id="chartSlabDonut"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Clickable UMC Material Drill-Down Card (Way Forward Feature #1) -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title" id="umcPreviewTitle">Top UMC / Material Numbers — All Slabs</div>
+            <div class="card-subtitle">Click any Slab row above to filter high-value material numbers and descriptions</div>
+          </div>
+          <button class="btn btn-soft btn-sm" onclick="window.__selectSlabForUmc('ALL')">
+            <i class="fa-solid fa-rotate-left"></i> Show All Slabs
+          </button>
+        </div>
+        <div class="table-box" style="max-height:280px; overflow-y:auto;">
+          <table class="clean-table">
+            <thead>
+              <tr>
+                <th>Slab</th>
+                <th>UMC / Material No.</th>
+                <th>Product Description</th>
+                <th class="num">Total Qty</th>
+                <th class="num">Total Consumption (₹)</th>
+              </tr>
+            </thead>
+            <tbody id="tbodySlabUmcQuick"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================================
+         VIEW 3: DECOMPOSITION TREES (POWER BI SECTION 4 — SPLIT TEMPLATE)
+         ======================================================================== -->
+    <div class="view-panel" id="view-decomposition" data-view-panel="decomposition">
+      <div class="section-heading">
+        <div>
+          <div class="section-eyebrow"><i class="fa-solid fa-diagram-project"></i> Section 4 • Root-Cause Drill-Down</div>
+          <h2 class="section-title">Interactive Decomposition Trees</h2>
+          <p class="section-desc">Click any Year, Cost Rate, Slab, or Material node to trace CAP Value drivers and material consumption hierarchy.</p>
+        </div>
+        <div class="segmented" id="decompRightModePills">
+          <button class="seg-btn active" data-tree="year">Tree 2: Year → Material</button>
+          <button class="seg-btn" data-tree="slab">Tree 2: Slab → Material</button>
+        </div>
+      </div>
+
+      <div class="split-report-card">
+        <!-- Left Blue Live Sidebar -->
+        <aside class="split-blue-panel">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:12px; font-weight:700; letter-spacing:0.6px; text-transform:uppercase;">Live Slab Share</span>
+            <span style="background:rgba(255,255,255,0.18); padding:2px 9px; border-radius:999px; font-size:11px; font-weight:600;">Active</span>
+          </div>
+
+          <div class="panel-search-input">
+            <i class="fa-solid fa-magnifying-glass" style="color:#64748b; font-size:12px;"></i>
+            <input type="text" id="decompSearchInput" placeholder="Filter tree by Year, Slab, UMC..." />
+          </div>
+
+          <div>
+            <div style="font-size:15px; font-weight:700;">KIM Equipment Maintenance</div>
+            <div style="font-size:12px; opacity:0.82; margin-top:2px;">
+              <i class="fa-solid fa-location-dot"></i> HD785-7 Fleet Reconciliation
+            </div>
+          </div>
+
+          <div class="slab-bars-list" id="sidebarSlabBars"></div>
+        </aside>
+
+        <!-- Right Main Dual Stacked Trees (Spacious 3-column layout each) -->
+        <div class="split-main-panel">
+          <!-- Tree 1: CAP Value -->
+          <div class="tree-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <div style="font-size:14px; font-weight:700; color:var(--brand-blue);">
+                  <i class="fa-solid fa-sitemap"></i> Tree 1 — Year-wise CAP Value Drivers
+                </div>
+                <div style="font-size:11.5px; color:var(--text-muted);">Trace allocated budget from Year → Rate &amp; Parity → Monthly SMR</div>
+              </div>
+              <span class="badge badge-blue" id="tree1RootTotal">₹56.17M</span>
+            </div>
+
+            <div class="tree-cols">
+              <div>
+                <div class="tree-col-head">Step 1 • Year</div>
+                <div class="tree-col-body" id="tree1ColYear"></div>
+              </div>
+              <div>
+                <div class="tree-col-head">Step 2 • Cost/Hr &amp; Parity</div>
+                <div class="tree-col-body" id="tree1ColRate"></div>
+              </div>
+              <div>
+                <div class="tree-col-head">Step 3 • Monthly SMR Logs</div>
+                <div class="tree-col-body" id="tree1ColMonths"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tree 2: Consumption -->
+          <div class="tree-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <div style="font-size:14px; font-weight:700; color:var(--brand-indigo);">
+                  <i class="fa-solid fa-diagram-project"></i> Tree 2 — Consumption &amp; UMC Material Hierarchy
+                </div>
+                <div style="font-size:11.5px; color:var(--text-muted);">Trace actual material spend from Year/Slab → UMC No. → Part &amp; VMI Status</div>
+              </div>
+              <span class="badge badge-amber" id="tree2RootTotal">₹79.78M</span>
+            </div>
+
+            <div class="tree-cols">
+              <div>
+                <div class="tree-col-head" id="tree2Header1">Step 1 • Year</div>
+                <div class="tree-col-body" id="tree2ColLevel1"></div>
+              </div>
+              <div>
+                <div class="tree-col-head">Step 2 • Material / UMC</div>
+                <div class="tree-col-body" id="tree2ColLevel2"></div>
+              </div>
+              <div>
+                <div class="tree-col-head">Step 3 • Description &amp; VMI</div>
+                <div class="tree-col-body" id="tree2ColLevel3"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================================
+         VIEW 4: VMI STOCK LEDGER & SLAB 5 MULTI-DUMPER FLEET (PAGES 2 & 3)
+         ======================================================================== -->
+    <div class="view-panel" id="view-fleet" data-view-panel="fleet">
+      <div class="section-heading">
+        <div>
+          <div class="section-eyebrow"><i class="fa-solid fa-boxes-stacked"></i> Power BI Pages 2 &amp; 3 • Inventory &amp; Fleet</div>
+          <h2 class="section-title">VMI Stock Explorer &amp; Slab 5 Fleet</h2>
+          <p class="section-desc">Audit item-level VMI stock deficits and benchmark all four HD785-7 dumpers across Slab 5 (20,000–25,000 HMR).</p>
+        </div>
+        <div class="segmented" id="fleetSubTabPills">
+          <button class="seg-btn active" data-sub="both">Both Views</button>
+          <button class="seg-btn" data-sub="vmi">VMI Stock Only</button>
+          <button class="seg-btn" data-sub="slab5">Slab 5 Fleet Only</button>
+        </div>
+      </div>
+
+      <!-- Mini Summary Strip for Inventory & Fleet -->
+      <div class="grid-4">
+        <div class="kpi-card">
+          <div class="kpi-body">
+            <div class="kpi-num" id="fleetKpiTotalPos">844</div>
+            <div class="kpi-name">Filtered Material PO Lines</div>
+          </div>
+          <div class="kpi-circle circle-blue"><i class="fa-solid fa-file-invoice"></i></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-body">
+            <div class="kpi-num" id="fleetKpiDeficits">173</div>
+            <div class="kpi-name">VMI Stock Deficit Lines (&lt; 0)</div>
+          </div>
+          <div class="kpi-circle circle-coral"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-body">
+            <div class="kpi-num" id="fleetKpiHealthy">671</div>
+            <div class="kpi-name">Zero or Positive Stock Lines</div>
+          </div>
+          <div class="kpi-circle circle-green"><i class="fa-solid fa-circle-check"></i></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-body">
+            <div class="kpi-num" id="fleetKpiSlab5Var">₹14.77M</div>
+            <div class="kpi-name">Slab 5 4-Dumper Net Variance</div>
+          </div>
+          <div class="kpi-circle circle-amber"><i class="fa-solid fa-truck-monster"></i></div>
+        </div>
+      </div>
+
+      <!-- Page 2: VMI Material Stock Explorer -->
+      <div class="card" id="cardVmiSection">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Page 2 — Material Consumption &amp; VMI Stock Ledger</div>
+            <div class="card-subtitle">Filter by VMI stock health or search specific part numbers and descriptions</div>
+          </div>
+          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <div class="segmented" id="vmiStatusPills">
+              <button class="seg-btn active" data-vmi="ALL">All</button>
+              <button class="seg-btn" data-vmi="DEFICIT">Deficit (&lt;0)</button>
+              <button class="seg-btn" data-vmi="ZERO">Zero (0)</button>
+              <button class="seg-btn" data-vmi="POSITIVE">In Stock (&gt;0)</button>
+            </div>
+            <input type="text" id="vmiTableSearch" placeholder="Search part or PO..." style="height:34px; padding:0 12px; border-radius:8px; border:1px solid var(--border-med); background:var(--bg-subtle); color:var(--text-primary); font-size:12.5px; width:210px; outline:none;" />
+          </div>
+        </div>
+
+        <div class="table-box" style="max-height:400px; overflow-y:auto;">
+          <table class="clean-table">
+            <thead>
+              <tr>
+                <th>Slab</th>
+                <th>Year</th>
+                <th>HMR Interval</th>
+                <th>Material / UMC</th>
+                <th>Product Description</th>
+                <th>Category</th>
+                <th class="num">Qty</th>
+                <th class="num">Consumption (₹)</th>
+                <th class="num">Avail.</th>
+                <th class="num">VMI Status</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyVmiExplorer"></tbody>
+          </table>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--text-muted);">
+          <span id="vmiPaginationInfo">Showing 1–50 of 844 records</span>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-secondary btn-sm" id="btnVmiPrev"><i class="fa-solid fa-chevron-left"></i> Prev</button>
+            <button class="btn btn-secondary btn-sm" id="btnVmiNext">Next <i class="fa-solid fa-chevron-right"></i></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Page 3: Slab 5 Multi-Dumper Fleet -->
+      <div class="card" id="cardSlab5Section">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Page 3 — Slab 5 Multi-Dumper Fleet Benchmark</div>
+            <div class="card-subtitle">Allocated Slab 5 CAP Fund vs. Actual FMC Consumption across N10706, N10710, N10711, and N10712</div>
+          </div>
+          <select id="slab5DumperFilter" style="height:34px; padding:0 12px; border-radius:8px; border:1px solid var(--border-med); background:var(--bg-subtle); color:var(--text-primary); font-size:12.5px; font-weight:600; outline:none;">
+            <option value="ALL">All 4 Dumpers</option>
+            <option value="N10706">N10706 Only</option>
+            <option value="N10710">N10710 Only</option>
+            <option value="N10711">N10711 Only</option>
+            <option value="N10712">N10712 Only</option>
+          </select>
+        </div>
+
+        <div class="grid-2">
+          <div class="chart-box">
+            <canvas id="chartSlab5Fleet"></canvas>
+          </div>
+          <div class="table-box" style="max-height:270px; overflow-y:auto;">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th>Dumper</th>
+                  <th class="num">Run Hrs</th>
+                  <th class="num">Allocated Fund</th>
+                  <th class="num">Actual Spend</th>
+                  <th class="num">Variance</th>
+                  <th class="num">POs</th>
+                </tr>
+              </thead>
+              <tbody id="tbodySlab5Summary"></tbody>
+              <tfoot id="tfootSlab5Summary"></tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================================
+         VIEW 5: WAY FORWARD — CAP FORECAST & SPARE PLANNING CALCULATOR
+         ======================================================================== -->
+    <div class="view-panel" id="view-forecast" data-view-panel="forecast">
+      <div class="section-heading">
+        <div>
+          <div class="section-eyebrow"><i class="fa-solid fa-wand-magic-sparkles"></i> Way Forward • Phase 2 Planning Tool</div>
+          <h2 class="section-title">Future Slab CAP Forecast &amp; Spare Provisioning</h2>
+          <p class="section-desc">Model upcoming HMR slab budgets, expected consumption at historical burn rates, and priority VMI spare reorders.</p>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="btnResetForecast">
+          <i class="fa-solid fa-rotate-left"></i> Reset Parameters
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="forecast-layout">
+          <!-- Input Parameters -->
+          <div class="forecast-form">
+            <div style="font-size:13.5px; font-weight:700; color:var(--text-primary); margin-bottom:2px;">
+              Forecast Parameters
+            </div>
+            <div class="form-field">
+              <label for="predDumper">Target Equipment Unit</label>
+              <select id="predDumper">
+                <option value="N10706">HD785-7 • N10706</option>
+                <option value="N10710">HD785-7 • N10710</option>
+                <option value="N10711">HD785-7 • N10711</option>
+                <option value="N10712">HD785-7 • N10712</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="predSlabPreset">HMR Slab Rate Preset</label>
+              <select id="predSlabPreset">
+                <option value="1430|1.68">SLAB 4 (15k–20k HMR) • ₹1,430/Hr</option>
+                <option value="1723|1.89">SLAB 5 (20k–25k HMR) • ₹1,723/Hr</option>
+                <option value="1329|2.02" selected>SLAB 6 (25k–30k HMR) • ₹1,329/Hr</option>
+                <option value="805|2.33">SLAB 7+ (30k–35k HMR) • ₹805/Hr</option>
+              </select>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+              <div class="form-field">
+                <label for="predRunHrs">Projected Run Hrs</label>
+                <input type="number" id="predRunHrs" value="5000" min="100" max="20000" step="100" />
+              </div>
+              <div class="form-field">
+                <label for="predCostHr">Cost / Hour (₹)</label>
+                <input type="number" id="predCostHr" value="1329" min="50" max="5000" step="10" />
+              </div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+              <div class="form-field">
+                <label for="predParity">Parity Factor</label>
+                <input type="number" id="predParity" value="2.02" min="0.5" max="5.0" step="0.01" />
+              </div>
+              <div class="form-field">
+                <label for="predBurnRatio">Burn Ratio (%)</label>
+                <input type="number" id="predBurnRatio" value="124.06" min="50" max="250" step="1" />
+              </div>
+            </div>
+            <button class="btn btn-primary" id="btnRunPrediction" style="width:100%; margin-top:4px;">
+              <i class="fa-solid fa-calculator"></i> Recalculate Forecast
+            </button>
+          </div>
+
+          <!-- Forecast Outputs + Spares Table -->
+          <div style="display:flex; flex-direction:column; gap:18px;">
+            <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:14px;">
+              <div class="mini-card" style="flex-direction:column; align-items:flex-start; gap:4px;">
+                <span class="badge badge-green">Projected CAP Budget</span>
+                <div class="kpi-num" style="color:var(--accent-green-text); margin-top:4px;" id="predOutCapVal">₹13.42M</div>
+                <div class="mini-sub" id="predOutCapFormula">5,000 Hrs × ₹1,329 × 2.02</div>
+              </div>
+              <div class="mini-card" style="flex-direction:column; align-items:flex-start; gap:4px;">
+                <span class="badge badge-blue">Predicted CAP Spend</span>
+                <div class="kpi-num" style="color:var(--brand-blue); margin-top:4px;" id="predOutCons">₹16.65M</div>
+                <div class="mini-sub" id="predOutConsFormula">At 124.06% Burn Ratio</div>
+              </div>
+              <div class="mini-card" style="flex-direction:column; align-items:flex-start; gap:4px;">
+                <span class="badge badge-red">Projected Gap / Buffer</span>
+                <div class="kpi-num" style="color:var(--accent-coral-text); margin-top:4px;" id="predOutVariance">-₹3.23M</div>
+                <div class="mini-sub" id="predOutRec">Contingency Reserve Required</div>
+              </div>
+            </div>
+
+            <div>
+              <div style="font-size:13.5px; font-weight:700; margin-bottom:10px; color:var(--text-primary);">
+                High-Impact UMC Spares Recommended for Pre-Provisioning
+              </div>
+              <div class="table-box" style="max-height:260px; overflow-y:auto;">
+                <table class="clean-table">
+                  <thead>
+                    <tr>
+                      <th>UMC / Material</th>
+                      <th>Part Description</th>
+                      <th>Peak Slab</th>
+                      <th class="num">Historical Spend</th>
+                      <th class="num">VMI Stock</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyPredRecommendations"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script src="dashboard_data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
